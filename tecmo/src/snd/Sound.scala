@@ -149,61 +149,11 @@ class Sound extends Module {
     memMap(0xcc00).w { (_, _, _) => reqReg := false.B }
   }
 
-  // Chip outputs (sample-and-hold at each chip's internal sample strobe)
-  val fmHold = RegEnable(fm.io.audio.bits, 0.S(16.W), io.options.fm && fm.io.audio.valid)
-  val pcmHold = RegEnable(pcm.io.audio.bits, 0.S(12.W), io.options.pcm && pcm.io.audio.valid)
-
-  // Resample FM to Pocket I2S 48kHz using an event-driven box filter.
-  //
-  // OPL2-style FM cores often generate samples at ~55kHz (not 48kHz). If we simply hold those
-  // and feed a 48kHz output chain, high notes can develop audible imaging/beat ("rattle").
-  //
-  // Approach: in each 48kHz output window (250 cycles at 12MHz), average all FM samples that
-  // arrived (based on `fm.io.audio.valid`). This provides a basic anti-alias filter during
-  // the rate conversion from ~55kHz -> 48kHz.
-  val OUT_HZ = 48_000
-  val OUT_DIV = (Config.CPU_CLOCK_FREQ / OUT_HZ).toInt // 250 @ 12MHz
-  require(OUT_DIV > 0, "OUT_DIV must be positive")
-
-  val outPhaseReg = RegInit(0.U(8.W))
-  val fmAccReg = RegInit(0.S((16 + 2).W)) // enough for summing ~2 samples/window
-  val fmCountReg = RegInit(0.U(2.W))      // 0..3 is plenty
-  val fm48kReg = RegInit(0.S(16.W))
-
-  val fmPrevValid = RegNext(fm.io.audio.valid, false.B)
-  val fmRising = fm.io.audio.valid && !fmPrevValid
-
-  when(io.options.fm && fmRising) {
-    fmAccReg := fmAccReg + fm.io.audio.bits
-    when(fmCountReg =/= 3.U) { fmCountReg := fmCountReg + 1.U }
-  }
-
-  val outTick = outPhaseReg === (OUT_DIV - 1).U
-  when(outTick) {
-    val avg = Wire(SInt(16.W))
-    avg := fm48kReg
-    when(fmCountReg === 1.U) {
-      avg := fmAccReg.asSInt
-    }.elsewhen(fmCountReg === 2.U) {
-      avg := (fmAccReg >> 1).asSInt
-    }
-    fm48kReg := avg
-    fmAccReg := 0.S
-    fmCountReg := 0.U
-    outPhaseReg := 0.U
-  }.otherwise {
-    outPhaseReg := outPhaseReg + 1.U
-  }
-
-  // Mix at the final output rate.
-  val mixed48k = AudioMixer.sum(Config.AUDIO_SAMPLE_WIDTH,
-    fm48kReg -> 1,
-    pcmHold -> 0.5
+  // Audio mixer (sample-and-hold at each chip's internal sample strobe)
+  io.audio := AudioMixer.sum(Config.AUDIO_SAMPLE_WIDTH,
+    RegEnable(fm.io.audio.bits, 0.S(16.W), io.options.fm && fm.io.audio.valid) -> 1,
+    RegEnable(pcm.io.audio.bits, 0.S(12.W), io.options.pcm && pcm.io.audio.valid) -> 0.5
   )
-
-  // Hold output stable (48k update) for the downstream I2S.
-  val outReg = RegEnable(mixed48k, 0.S(16.W), outTick)
-  io.audio := outReg
 }
 
 object Sound {
