@@ -56,6 +56,8 @@ class JTOPLSampleCadenceTest extends AnyFlatSpec with ChiselScalatestTester with
 
       val minP = stable.min
       val maxP = stable.max
+      val avgP = stable.sum.toDouble / stable.length.toDouble
+      val impliedHz = clockFreq / avgP
 
       // The cadence should be stable (or very close).
       (maxP - minP) should be <= 1
@@ -63,6 +65,9 @@ class JTOPLSampleCadenceTest extends AnyFlatSpec with ChiselScalatestTester with
       // Note: `sampleFreq` is the `cen` rate into the blackbox; the blackbox's `sample`
       // strobe is an internal audio-rate event and does not necessarily match `cen`.
       minP should be > 0
+
+      // Print to stdout so it shows up reliably in mill output.
+      println(f"JTOPL sample cadence: periods(min=$minP, max=$maxP, avg=$avgP%.3f cycles) -> implied ${impliedHz}%.2f Hz @ ${clockFreq}%.0f Hz clock")
     }
   }
 }
