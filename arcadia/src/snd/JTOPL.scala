@@ -55,7 +55,7 @@ class JTOPL(clockFreq: Double, sampleFreq: Double) extends Module {
     val audio = ValidIO(SInt(16.W))
   })
 
-  class JTOPL_ extends BlackBox {
+  class JTOPL_ extends BlackBox with HasBlackBoxPath {
     val io = IO(new Bundle {
       val rst = Input(Bool())
       val clk = Input(Bool())
@@ -71,6 +71,39 @@ class JTOPL(clockFreq: Double, sampleFreq: Double) extends Module {
     })
 
     override def desiredName = "jtopl"
+
+    // Enable Verilator/BlackBox simulation by providing the RTL sources.
+    // Quartus builds already reference these sources via the `.qsf`.
+    addPath("quartus/jtopl/jtopl.v")
+    addPath("quartus/jtopl/jtopl_acc.v")
+    addPath("quartus/jtopl/jtopl_csr.v")
+    addPath("quartus/jtopl/jtopl_div.v")
+    addPath("quartus/jtopl/jtopl_eg.v")
+    addPath("quartus/jtopl/jtopl_eg_cnt.v")
+    addPath("quartus/jtopl/jtopl_eg_comb.v")
+    addPath("quartus/jtopl/jtopl_eg_ctrl.v")
+    addPath("quartus/jtopl/jtopl_eg_final.v")
+    addPath("quartus/jtopl/jtopl_eg_pure.v")
+    addPath("quartus/jtopl/jtopl_eg_step.v")
+    addPath("quartus/jtopl/jtopl_exprom.v")
+    addPath("quartus/jtopl/jtopl_lfo.v")
+    addPath("quartus/jtopl/jtopl_logsin.v")
+    addPath("quartus/jtopl/jtopl_mmr.v")
+    addPath("quartus/jtopl/jtopl_noise.v")
+    addPath("quartus/jtopl/jtopl_op.v")
+    addPath("quartus/jtopl/jtopl_pg.v")
+    addPath("quartus/jtopl/jtopl_pg_comb.v")
+    addPath("quartus/jtopl/jtopl_pg_inc.v")
+    addPath("quartus/jtopl/jtopl_pg_rhy.v")
+    addPath("quartus/jtopl/jtopl_pg_sum.v")
+    addPath("quartus/jtopl/jtopl_pm.v")
+    addPath("quartus/jtopl/jtopl_reg.v")
+    addPath("quartus/jtopl/jtopl_reg_ch.v")
+    addPath("quartus/jtopl/jtopl_sh.v")
+    addPath("quartus/jtopl/jtopl_sh_rst.v")
+    addPath("quartus/jtopl/jtopl_single_acc.v")
+    addPath("quartus/jtopl/jtopl_slot_cnt.v")
+    addPath("quartus/jtopl/jtopl_timers.v")
   }
 
   val m = Module(new JTOPL_)
