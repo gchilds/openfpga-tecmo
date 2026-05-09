@@ -88,12 +88,23 @@ class Sound extends Module {
   ))
   scratchRam.io.default()
 
-  // FM
-  // A/B: swap Jotego JTOPL for MiSTer OPL2 implementation.
-  // val fm = Module(new JTOPL(Config.CPU_CLOCK_FREQ, Sound.FM_SAMPLE_CLOCK_FREQ))
-  val fm = Module(new OPL2MiSTer(Config.CPU_CLOCK_FREQ))
-  irq := fm.io.irq
-  fm.io.cpu.default()
+  // FM — JTOPL or MiSTer OPL2: set [[Config.FM_USE_MISTER_OPL2]], then rebuild gateware.
+  val fmCpu = Wire(Flipped(MemIO(1, 8)))
+  val fmAudio = Wire(Valid(SInt(Config.AUDIO_SAMPLE_WIDTH.W)))
+
+  fmCpu.default()
+
+  if (Config.FM_USE_MISTER_OPL2) {
+    val fm = Module(new OPL2MiSTer(Config.CPU_CLOCK_FREQ))
+    fm.io.cpu <> fmCpu
+    irq := fm.io.irq
+    fmAudio := fm.io.audio
+  } else {
+    val fm = Module(new JTOPL(Config.CPU_CLOCK_FREQ, Sound.FM_SAMPLE_CLOCK_FREQ))
+    fm.io.cpu <> fmCpu
+    irq := fm.io.irq
+    fmAudio := fm.io.audio
+  }
 
   // PCM
   val pcm = Module(new JT5205(Config.CPU_CLOCK_FREQ, Sound.PCM_SAMPLE_CLOCK_FREQ))
@@ -129,7 +140,7 @@ class Sound extends Module {
   when(io.options.gameIndex === Game.RYGAR.U) {
     memMap(0x0000 to 0x3fff).readMem(io.soundRom)
     memMap(0x4000 to 0x47ff).readWriteMem(soundRam.io)
-    memMap(0x8000 to 0x8001).readWriteMem(fm.io.cpu)
+    memMap(0x8000 to 0x8001).readWriteMem(fmCpu)
     memMap(0xc000).r { (_, _) => dataReg }
     memMap(0xc000).w { (_, _, _) => setAddr(false) }
     memMap(0xd000).w { (_, _, _) => setAddr(true) }
@@ -141,7 +152,7 @@ class Sound extends Module {
     memMap(0x0000 to 0x7fff).readMem(io.soundRom)
     memMap(0x2000 to 0x207f).readWriteMem(scratchRam.io)
     memMap(0x8000 to 0x87ff).readWriteMem(soundRam.io)
-    memMap(0xa000 to 0xa001).readWriteMem(fm.io.cpu)
+    memMap(0xa000 to 0xa001).readWriteMem(fmCpu)
     memMap(0xc000).r { (_, _) => dataReg }
     memMap(0xc000).w { (_, _, _) => setAddr(false) }
     memMap(0xc400).w { (_, _, _) => setAddr(true) }
@@ -149,10 +160,10 @@ class Sound extends Module {
     memMap(0xcc00).w { (_, _, _) => reqReg := false.B }
   }
 
-  // Audio mixer (sample-and-hold at each chip's internal sample strobe)
+  // Audio mixer
   io.audio := AudioMixer.sum(Config.AUDIO_SAMPLE_WIDTH,
-    RegEnable(fm.io.audio.bits, 0.S(16.W), io.options.fm && fm.io.audio.valid) -> 1,
-    RegEnable(pcm.io.audio.bits, 0.S(12.W), io.options.pcm && pcm.io.audio.valid) -> 0.5
+    RegEnable(fmAudio.bits, io.options.fm && fmAudio.valid) -> 1,
+    RegEnable(pcm.io.audio.bits, io.options.pcm && pcm.io.audio.valid) -> 0.5
   )
 }
 

@@ -61,6 +61,15 @@ object Config {
   /** The width of audio sample values */
   val AUDIO_SAMPLE_WIDTH = 16
 
+  /**
+    * FM synthesis backend — change before `./bin/mill` / FPGA synthesis.
+    *
+    * `false`: JTOPL (JOTEGO), sample clock via `Sound.FM_SAMPLE_CLOCK_FREQ`.
+    *
+    * `true`: MiSTer Tecmo-compatible `opl2` (`arcadia.snd.OPL2MiSTer`).
+    */
+  val FM_USE_MISTER_OPL2 = false
+
   /** The width of the final RGB values */
   val RGB_WIDTH = 24
 
